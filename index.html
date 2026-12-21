@@ -34,7 +34,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:12px;padding:12px 16px;flex-wrap:wrap;max-width:760px;width:100%;margin:0 auto}
 .brand{font:800 30px/1 var(--disp);letter-spacing:.04em;font-style:italic;text-transform:uppercase;display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere;border-bottom:4px solid var(--acc);padding-bottom:2px}
 .brand img{width:36px;height:36px;border-radius:9px;object-fit:cover;flex:none}
-#brandbtn,#outbtn{border:1.5px solid var(--line);background:transparent;border-radius:8px;padding:4px 9px;font-size:13px;cursor:pointer}
+#brandbtn,#outbtn,#adminbtn{border:1.5px solid var(--line);background:transparent;border-radius:8px;padding:4px 9px;font-size:13px;cursor:pointer}
 .seg{display:flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;margin-left:auto}
 .seg button{border:0;background:transparent;padding:7px 14px;font-weight:600;font-size:14px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
@@ -46,6 +46,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <header class="top">
   <div class="brand" id="brand">Forja</div>
   <button type="button" id="brandbtn" data-a="brand" hidden>Nombre y logo</button>
+  <button type="button" id="adminbtn" data-a="admin" hidden>Mis entrenadores</button>
   <button type="button" id="outbtn" data-a="logout" hidden>Salir</button>
   <div class="seg" role="group" aria-label="Quién usa la app">
     <button type="button" data-a="role" data-v="entrenador" aria-pressed="true">Entrenador</button>
@@ -222,7 +223,7 @@ const cur=()=>S.clients.find(c=>c.id===S.cid)||null;
 
 /* ---------- datos: base compartida, o memoria si no hay ---------- */
 let assets=null,unBrand=null,unLib=null,sess=null,restT=null;
-const CFG=window.FORJA_CONFIG||{};let sb=null,TEN=null,MEMBER=null;
+const CFG=window.FORJA_CONFIG||{};let sb=null,TEN=null,MEMBER=null,IS_ADMIN=false;
 const media=id=>/^https:\/\//.test(id)?id:CFG.url+'/storage/v1/object/public/media/'+String(id).split('/').map(encodeURIComponent).join('/');
 let db=null,mem={},subs=new Set(),unsubs=[],unClients=null,subCid,lateT;
 const memList=coll=>{const p=coll+'/';return Object.keys(mem).filter(k=>k.startsWith(p)&&!k.slice(p.length).includes('/')).sort().map(k=>({id:k.slice(p.length),...mem[k]}))};
@@ -306,7 +307,7 @@ function paint(){
   document.querySelectorAll('nav a').forEach(a=>a.dataset.t===S.tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const st=$('#status');st.dataset.m=S.mode;
   st.textContent=S.auth==='login'?'Entra con tu cuenta de entrenador':S.auth==='boot'?'Abriendo':S.mode==='db'?(S.late?'No llegan los datos todavía. Lo que ves puede estar desactualizado.':'Datos guardados y compartidos'):S.mode==='demo'?'Modo demostración: los cambios no se guardan':'Conectando con tus datos. Mientras, un ejemplo.';
-  $('#brand').innerHTML=(S.brand.logo?`<img src="${esc(media(S.brand.logo))}" alt="">`:'')+esc(S.brand.name||'Forja');$('#brandbtn').hidden=!T()||!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');$('#outbtn').hidden=!(sb&&S.auth!=='demo'&&S.auth!=='login'&&S.auth!=='boot');document.querySelector('.seg').hidden=!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');
+  $('#brand').innerHTML=(S.brand.logo?`<img src="${esc(media(S.brand.logo))}" alt="">`:'')+esc(S.brand.name||'Forja');$('#adminbtn').hidden=!(IS_ADMIN&&S.auth==='ok'&&!MEMBER);$('#brandbtn').hidden=!T()||!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');$('#outbtn').hidden=!(sb&&S.auth!=='demo'&&S.auth!=='login'&&S.auth!=='boot');document.querySelector('.seg').hidden=!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');
   document.title=S.brand.name||'Forja entrenador personal';
   if(S.auth!=='ok'&&S.auth!=='demo'){$('#strip').innerHTML='';const V=$('#view');
     if(S.auth==='login'){if(!document.getElementById('l-email'))V.innerHTML=`<form class="card" id="loginf" style="display:flex;flex-direction:column;gap:12px"><h2>Entrar como entrenador</h2><label class="f">Correo<input id="l-email" type="email" autocomplete="email"></label><label class="f">Contraseña<input id="l-pass" type="password" autocomplete="current-password"></label><div class="row" style="margin-top:0"><button type="submit" class="btn pri">Entrar</button><button type="button" class="btn" data-a="signup">Crear cuenta nueva</button></div><p class="mute" style="margin:0;font-size:14px">¿Eres cliente? Abre el enlace que te mandó tu entrenador.</p></form>`}
@@ -472,6 +473,14 @@ function dlgSession(r){
     if(!await put('clients/'+S.cid+'/logs/'+uid(),{date:today(),rid:r.id,name:r.name,items,at:Date.now()}))return false;toast('Sesión guardada. Buen trabajo.')},'Terminar sesión');
 }
 $('#dlg').addEventListener('close',()=>{clearInterval(restT);sess=null});
+async function dlgAdmin(){
+  const r=await sb.rpc('admin_lista');if(r.error){toast('No se pudo abrir el panel: '+r.error.message);return}
+  const L=r.data||[];
+  openDlg(`<h2>Mis entrenadores</h2><p class="mute" style="margin:0">Apaga "Activo" para pausar a quien no pagó. Sus datos y los de sus clientes se conservan.</p>`+L.map((t,i)=>`<div class="blk"><h3>${esc(t.marca||'Sin nombre todavía')}</h3><small>${esc(t.correo)} · ${esc(t.clientes)} clientes · alta el ${esc(fmtDate(String(t.creado).slice(0,10)))}${t.id===TEN.id?' · tu cuenta':''}</small><div class="g2"><label class="f">Pagado hasta<input type="date" id="a-p-${i}" value="${esc(t.pagado_hasta||'')}"></label><label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="a-a-${i}"${t.activo?' checked':''}${t.id===TEN.id?' disabled':''}> Activo</label></div></div>`).join(''),
+  async()=>{for(let i=0;i<L.length;i++){const act=document.getElementById('a-a-'+i).checked,pg=val('a-p-'+i)||null;
+      if(act!==L[i].activo||pg!==(L[i].pagado_hasta||null)){const x=await sb.rpc('admin_guardar',{p_id:L[i].id,p_activo:act,p_pagado:pg});if(x.error){toast('No se guardó: '+x.error.message);return false}}}
+    toast('Cambios guardados.')});
+}
 function dlgBrand(){
   openDlg(`<h2>Nombre y logo</h2><label class="f">Nombre de la app<input id="b-name" value="${esc(S.brand.name||'')}" placeholder="Team Jerry" maxlength="40" autocomplete="off"></label>
     ${assets?`<label class="f">Logo (imagen cuadrada)<input type="file" id="b-logo" accept="image/png,image/jpeg,image/webp"></label>${S.brand.logo?`<label class="chk"><input type="checkbox" id="b-rm"> Quitar el logo actual</label>`:''}`:`<p class="mute" style="margin:0">El logo se sube con la cuenta de entrenador abierta.</p>`}`,
@@ -505,6 +514,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='rut-del')confirmDlg('Eliminar rutina','Las sesiones ya hechas se conservan en el historial.',()=>del(base+'routines/'+id));
   else if(a==='session'){const r=S.rut.find(x=>x.id===id);if(r)dlgSession(r)}
   else if(a==='brand')dlgBrand();
+  else if(a==='admin')dlgAdmin();
   else if(a==='logout'){await sb.auth.signOut();location.replace(location.pathname)}
   else if(a==='signup'){const email=val('l-email'),password=document.getElementById('l-pass').value;if(!email||password.length<8){toast('Pon tu correo y una contraseña de al menos 8 caracteres.');return}
     const r=await sb.auth.signUp({email,password});if(r.error){toast('No se pudo crear la cuenta: '+r.error.message);return}
@@ -538,7 +548,7 @@ document.querySelector('nav').addEventListener('click',e=>{const a=e.target.clos
 /* ---------- arranque ---------- */
 async function enter(session){
   S.auth='boot';render();
-  if(!session.user.is_anonymous){const r=await sb.rpc('mi_cuenta');if(r.error){toast('No se pudo abrir tu cuenta: '+r.error.message);S.auth='login';render();return}TEN=r.data;MEMBER=null}
+  if(!session.user.is_anonymous){const r=await sb.rpc('mi_cuenta');if(r.error){toast('No se pudo abrir tu cuenta: '+r.error.message);S.auth='login';render();return}TEN=r.data;MEMBER=null;sb.rpc('es_admin').then(x=>{IS_ADMIN=!!x.data;render()})}
   else{const r=await sb.from('members').select('tenant,client_id').maybeSingle();if(!r.data){S.auth='nocode';render();return}
     MEMBER=r.data;const t=await sb.from('tenants').select('id,activo').eq('id',MEMBER.tenant).maybeSingle();TEN=t.data}
   if(!TEN||!TEN.activo){S.auth='suspended';render();return}
