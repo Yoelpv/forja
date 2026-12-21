@@ -196,7 +196,7 @@ const today=()=>iso(new Date());
 const fmtDate=s=>parse(s).toLocaleDateString('es-ES',{day:'numeric',month:'short'});
 const kg=n=>n==null?'–':(Math.round(n*10)/10).toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});
 const sign=n=>(n>0?'+':n<0?'−':'')+kg(Math.abs(n));
-const byDate=(a,b)=>String(a.date).localeCompare(String(b.date));
+const byDate=(a,b)=>String(a.date).localeCompare(String(b.date))||(a.at||0)-(b.at||0);
 const clean=o=>JSON.parse(JSON.stringify(o));
 
 const MEALS=[['des','Desayuno'],['alm','Almuerzo'],['mer','Merienda'],['cen','Cena']];
@@ -305,7 +305,7 @@ function paint(){
   document.querySelectorAll('[data-a="role"]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.role));
   document.querySelectorAll('nav a').forEach(a=>a.dataset.t===S.tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const st=$('#status');st.dataset.m=S.mode;
-  st.textContent=S.mode==='db'?(S.late?'No llegan los datos todavía. Lo que ves puede estar desactualizado.':'Datos guardados y compartidos'):S.mode==='demo'?'Modo demostración: los cambios no se guardan':'Conectando con tus datos. Mientras, un ejemplo.';
+  st.textContent=S.auth==='login'?'Entra con tu cuenta de entrenador':S.auth==='boot'?'Abriendo':S.mode==='db'?(S.late?'No llegan los datos todavía. Lo que ves puede estar desactualizado.':'Datos guardados y compartidos'):S.mode==='demo'?'Modo demostración: los cambios no se guardan':'Conectando con tus datos. Mientras, un ejemplo.';
   $('#brand').innerHTML=(S.brand.logo?`<img src="${esc(media(S.brand.logo))}" alt="">`:'')+esc(S.brand.name||'Forja');$('#brandbtn').hidden=!T()||!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');$('#outbtn').hidden=!(sb&&S.auth!=='demo'&&S.auth!=='login'&&S.auth!=='boot');document.querySelector('.seg').hidden=!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');
   document.title=S.brand.name||'Forja entrenador personal';
   if(S.auth!=='ok'&&S.auth!=='demo'){$('#strip').innerHTML='';const V=$('#view');
@@ -414,7 +414,7 @@ function dlgWeigh(){
     <div class="g2"><label class="f">Grasa corporal (%), opcional<input id="w-fat" inputmode="decimal"></label><label class="f">Cintura (cm), opcional<input id="w-waist" inputmode="decimal"></label></div>
     <label class="f">Nota, opcional<input id="w-note" autocomplete="off"></label>`,
   async()=>{const k=num(val('w-kg')),date=val('w-date')||today();if(k==null||k<20||k>400){toast('Escribe el peso en kilos, por ejemplo 74,9.');return false}
-    return put('clients/'+S.cid+'/weighins/'+uid(),{date,kg:k,fat:num(val('w-fat')),waist:num(val('w-waist')),note:val('w-note')})});
+    return put('clients/'+S.cid+'/weighins/'+uid(),{date,kg:k,fat:num(val('w-fat')),waist:num(val('w-waist')),note:val('w-note'),at:Date.now()})});
 }
 const dietDoc=()=>{const d=S.diet[S.week];const o=d?clean(d):{days:{},done:{}};delete o.id;o.days=o.days||{};o.done=o.done||{};return o};
 function dlgDietDay(i){
@@ -469,7 +469,7 @@ function dlgSession(r){
   openDlg(`<div id="sessbox" style="display:flex;flex-direction:column;gap:12px">${sessHtml()}</div>`,async()=>{
     sessRead();const items=[];sess.r.ex.forEach((e,i)=>{const sets=sess.data[i].filter(x=>x.done).map(x=>({kg:x.kg,reps:x.reps}));if(sets.length)items.push({n:e.n,sets})});
     if(!items.length){toast('Marca al menos una serie hecha.');return false}
-    if(!await put('clients/'+S.cid+'/logs/'+uid(),{date:today(),rid:r.id,name:r.name,items}))return false;toast('Sesión guardada. Buen trabajo.')},'Terminar sesión');
+    if(!await put('clients/'+S.cid+'/logs/'+uid(),{date:today(),rid:r.id,name:r.name,items,at:Date.now()}))return false;toast('Sesión guardada. Buen trabajo.')},'Terminar sesión');
 }
 $('#dlg').addEventListener('close',()=>{clearInterval(restT);sess=null});
 function dlgBrand(){
