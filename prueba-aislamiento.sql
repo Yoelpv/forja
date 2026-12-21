@@ -15,20 +15,20 @@ begin
   select count(*) into n from public.docs;                    res := res || ('2) B ve en total (debe ser 1): ' || n);
   select count(*) into n from public.tenants;                 res := res || ('3) B ve cuentas (debe ser 1): ' || n);
   begin insert into public.docs (tenant, path, data) values (ta, 'clients/hack', '{}');
-        res := res || '4) B escribe en A: PERMITIDO (MAL)';
-  exception when others then res := res || '4) B escribe en A: RECHAZADO'; end;
+        res := array_append(res, '4) B escribe en A: PERMITIDO (MAL)'::text);
+  exception when others then res := array_append(res, '4) B escribe en A: RECHAZADO'::text); end;
   update public.docs set data = '{"name":"hack"}' where tenant = ta; get diagnostics n = row_count;
         res := res || ('5) B modifica datos de A, filas (debe ser 0): ' || n);
   delete from public.docs where tenant = ta; get diagnostics n = row_count;
         res := res || ('6) B borra datos de A, filas (debe ser 0): ' || n);
   begin insert into storage.objects (bucket_id, name, owner) values ('media', ta::text || '/hack.png', b);
-        res := res || '7) B sube archivo a carpeta de A: PERMITIDO (MAL)';
-  exception when others then res := res || '7) B sube archivo a carpeta de A: RECHAZADO'; end;
+        res := array_append(res, '7) B sube archivo a carpeta de A: PERMITIDO (MAL)'::text);
+  exception when others then res := array_append(res, '7) B sube archivo a carpeta de A: RECHAZADO'::text); end;
   begin insert into storage.objects (bucket_id, name, owner) values ('media', tb::text || '/ok.png', b);
-        res := res || '8) B sube archivo a su carpeta: PERMITIDO';
+        res := array_append(res, '8) B sube archivo a su carpeta: PERMITIDO'::text);
   exception when others then res := res || ('8) B sube archivo a su carpeta: RECHAZADO (MAL) ' || sqlerrm); end;
-  begin perform public.admin_lista(); res := res || '9) B abre el panel del dueño: PERMITIDO (MAL)';
-  exception when others then res := res || '9) B abre el panel del dueño: RECHAZADO'; end;
+  begin perform public.admin_lista(); res := array_append(res, '9) B abre el panel del dueño: PERMITIDO (MAL)'::text);
+  exception when others then res := array_append(res, '9) B abre el panel del dueño: RECHAZADO'::text); end;
 
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   select count(*) into n from public.docs where tenant = tb;  res := res || ('10) A ve datos de B (debe ser 0): ' || n);
