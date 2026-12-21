@@ -223,7 +223,7 @@ const cur=()=>S.clients.find(c=>c.id===S.cid)||null;
 
 /* ---------- datos: base compartida, o memoria si no hay ---------- */
 let assets=null,unBrand=null,unLib=null,sess=null,restT=null;
-const CFG=window.FORJA_CONFIG||{};let sb=null,TEN=null,MEMBER=null,IS_ADMIN=false;
+const CFG=window.FORJA_CONFIG||{};let sb=null,TEN=null,MEMBER=null,IS_ADMIN=false,PREVIEW=null;
 const media=id=>/^https:\/\//.test(id)?id:CFG.url+'/storage/v1/object/public/media/'+String(id).split('/').map(encodeURIComponent).join('/');
 let db=null,mem={},subs=new Set(),unsubs=[],unClients=null,subCid,lateT;
 const memList=coll=>{const p=coll+'/';return Object.keys(mem).filter(k=>k.startsWith(p)&&!k.slice(p.length).includes('/')).sort().map(k=>({id:k.slice(p.length),...mem[k]}))};
@@ -307,14 +307,15 @@ function paint(){
   document.querySelectorAll('nav a').forEach(a=>a.dataset.t===S.tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   const st=$('#status');st.dataset.m=S.mode;
   st.textContent=S.auth==='login'?'Entra con tu cuenta de entrenador':S.auth==='boot'?'Abriendo':S.mode==='db'?(S.late?'No llegan los datos todavía. Lo que ves puede estar desactualizado.':'Datos guardados y compartidos'):S.mode==='demo'?'Modo demostración: los cambios no se guardan':'Conectando con tus datos. Mientras, un ejemplo.';
-  $('#brand').innerHTML=(S.brand.logo?`<img src="${esc(media(S.brand.logo))}" alt="">`:'')+esc(S.brand.name||'Forja');$('#adminbtn').hidden=!(IS_ADMIN&&S.auth==='ok'&&!MEMBER);$('#brandbtn').hidden=!T()||!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');$('#outbtn').hidden=!(sb&&S.auth!=='demo'&&S.auth!=='login'&&S.auth!=='boot');document.querySelector('.seg').hidden=!!MEMBER||(S.auth!=='ok'&&S.auth!=='demo');
+  $('#brand').innerHTML=(S.brand.logo?`<img src="${esc(media(S.brand.logo))}" alt="">`:'')+esc(S.brand.name||'Forja');$('#adminbtn').hidden=!(IS_ADMIN&&S.auth==='ok'&&!MEMBER&&!PREVIEW);$('#brandbtn').hidden=!T()||!!MEMBER||!!PREVIEW||(S.auth!=='ok'&&S.auth!=='demo');$('#outbtn').hidden=!(sb&&S.auth!=='demo'&&S.auth!=='login'&&S.auth!=='boot');document.querySelector('.seg').hidden=!!MEMBER||!!PREVIEW||(S.auth!=='ok'&&S.auth!=='demo');
   document.title=S.brand.name||'Forja entrenador personal';
   if(S.auth!=='ok'&&S.auth!=='demo'){$('#strip').innerHTML='';const V=$('#view');
     if(S.auth==='login'){if(!document.getElementById('l-email'))V.innerHTML=`<form class="card" id="loginf" style="display:flex;flex-direction:column;gap:12px"><h2>Entrar como entrenador</h2><label class="f">Correo<input id="l-email" type="email" autocomplete="email"></label><label class="f">Contraseña<input id="l-pass" type="password" autocomplete="current-password"></label><div class="row" style="margin-top:0"><button type="submit" class="btn pri">Entrar</button><button type="button" class="btn" data-a="signup">Crear cuenta nueva</button></div><p class="mute" style="margin:0;font-size:14px">¿Eres cliente? Abre el enlace que te mandó tu entrenador.</p></form>`}
     else V.innerHTML=`<div class="card empty"><h2>${S.auth==='suspended'?'Cuenta en pausa':S.auth==='nocode'?'Falta tu enlace':'Abriendo'}</h2><p>${S.auth==='suspended'?'Esta cuenta está pausada. Escribe a quien te vendió la app para reactivarla.':S.auth==='nocode'?'Abre el enlace que te mandó tu entrenador para entrar.':'Un momento.'}</p></div>`;
     return}
   const strip=$('#strip');
-  if(T())strip.innerHTML=S.clients.map(c=>`<button type="button" class="chip" data-a="pick" data-id="${esc(c.id)}" aria-pressed="${c.id===S.cid}">${esc(c.name)}</button>`).join('')+`<button type="button" class="chip add" data-a="client-new">+ Cliente</button>`;
+  if(PREVIEW)strip.innerHTML=`<label>Así lo ve tu cliente</label><button type="button" class="chip add" data-a="unpreview">Volver a entrenador</button>`;
+  else if(T())strip.innerHTML=S.clients.map(c=>`<button type="button" class="chip" data-a="pick" data-id="${esc(c.id)}" aria-pressed="${c.id===S.cid}">${esc(c.name)}</button>`).join('')+`<button type="button" class="chip add" data-a="client-new">+ Cliente</button>`;
   else strip.innerHTML=S.clients.length?`<label for="iam">Soy</label><select id="iam">${S.clients.map(c=>`<option value="${esc(c.id)}"${c.id===S.cid?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`:'';
   const v=$('#view'),c=cur();
   if(!S.loaded)v.innerHTML=`<div class="card empty"><h2>Cargando clientes</h2><p>${S.late?'Está tardando más de lo normal. Sigue intentándolo sola.':'Un momento.'}</p></div>`;
@@ -531,6 +532,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='session'){const r=S.rut.find(x=>x.id===id);if(r)dlgSession(r)}
   else if(a==='brand')dlgBrand();
   else if(a==='admin')dlgAdmin();
+  else if(a==='unpreview'){PREVIEW=null;S.role='entrenador';save();render()}
   else if(a==='logo-gen'){genLogo=null;const nm=val('b-name')||'Forja';$('#logos').innerHTML=LOGOS.map((_,i)=>`<canvas width="256" height="256" data-a="logo-pick" data-i="${i}" tabindex="0" role="button" aria-label="Logo opción ${i+1}" style="width:64px;height:64px;cursor:pointer;border-radius:12px;outline-offset:3px"></canvas>`).join('');const draw=()=>document.querySelectorAll('#logos canvas').forEach((cv,i)=>drawLogo(cv,nm,LOGOS[i]));draw();if(document.fonts&&document.fonts.load)document.fonts.load('italic 800 40px "Big Shoulders Display"').then(draw).catch(()=>{})}
   else if(a==='logo-pick'){genLogo=+b.dataset.i;document.querySelectorAll('#logos canvas').forEach(cv=>cv.style.outline=cv===b?'3px solid var(--acc)':'');toast('Logo elegido. Pulsa Guardar.')}
   else if(a==='logout'){await sb.auth.signOut();location.replace(location.pathname)}
@@ -582,13 +584,18 @@ async function start(){
   sb=window.supabase.createClient(CFG.url,CFG.key);render();
   const code=new URLSearchParams(location.search).get('c');
   let session=(await sb.auth.getSession()).data.session;
-  if(code){
+  let pcode=null;
+  if(code&&session&&!session.user.is_anonymous){pcode=code.trim().toUpperCase();history.replaceState(null,'',location.pathname+location.hash)}
+  else if(code){
     if(!session){const r=await sb.auth.signInAnonymously();if(r.error){toast('No se pudo abrir el enlace: '+r.error.message);S.auth='nocode';render();return}session=r.data.session}
     const r=await sb.rpc('canjear',{codigo:code});if(r.error)toast('Ese enlace no es válido. Pide uno nuevo a tu entrenador.');
     history.replaceState(null,'',location.pathname+location.hash);
   }
   if(!session){S.auth='login';S.mode='db';render();return}
-  enter(session);
+  await enter(session);
+  if(pcode&&S.auth==='ok'){const c=S.clients.find(x=>x.code===pcode);
+    if(c){PREVIEW=c.id;S.role='cliente';selectClient(c.id);toast('Estás con tu cuenta de entrenador: esto es una vista previa de lo que ve '+c.name+'.')}
+    else toast('Ese enlace no es de uno de tus clientes.')}
 }
 document.addEventListener('visibilitychange',()=>{if(sb&&S.auth==='ok'&&!document.hidden&&!$('#dlg').open)loadDocs()});
 start();
