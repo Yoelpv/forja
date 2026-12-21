@@ -99,6 +99,12 @@ begin
   return m;
 end $$;
 
+-- Permisos de la API: solo usuarios con sesión, y siempre filtrados por las reglas de arriba.
+revoke all on public.tenants, public.docs, public.members from anon;
+grant select on public.tenants, public.members to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+grant execute on function public.es_dueno(uuid), public.mi_cliente(uuid), public.ruta_de_cliente(uuid, text) to authenticated;
+
 revoke all on function public.mi_cuenta() from public, anon;
 revoke all on function public.canjear(text) from public, anon;
 grant execute on function public.mi_cuenta() to authenticated;
